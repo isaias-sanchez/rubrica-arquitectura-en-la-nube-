@@ -321,9 +321,9 @@
 <div class="aurora"></div>
 
 <!-- ═══════════════════ LOGIN VIEW ═══════════════════ -->
-<div id="loginView" class="relative z-10 min-h-screen flex items-center justify-center p-6">
-    <div class="glass rounded-3xl p-10 w-full max-w-md floaty">
-        <div class="text-center mb-8">
+<div id="loginView" class="relative z-10 min-h-screen flex items-center justify-center p-4">
+    <div class="glass rounded-3xl p-8 w-full max-w-md floaty max-h-[94vh] overflow-y-auto">
+        <div class="text-center mb-5">
             <div class="inline-flex items-center gap-2 mb-3">
                 <span class="text-3xl">☁️</span>
                 <h1 class="text-3xl font-display font-bold gradient-text">Nube Nocturna</h1>
@@ -331,7 +331,7 @@
             <p class="text-slate-400 text-sm">Chat del salón · Arquitectura en la Nube · CUC</p>
         </div>
 
-        <div class="space-y-4">
+        <div class="space-y-3">
             <div>
                 <label class="text-xs text-slate-400 uppercase tracking-wider">Usuario</label>
                 <input id="inputUser" type="text" placeholder="tu username" autocomplete="username">
@@ -341,23 +341,23 @@
                 <input id="inputPass" type="password" placeholder="••••••" autocomplete="current-password">
             </div>
 
-            <div id="profesorBlock" class="hidden glass-soft rounded-xl p-3 mt-2">
-                <label class="text-xs text-slate-400 uppercase tracking-wider">Código de profesor</label>
-                <input id="inputCodigoProfesor" type="text" placeholder="CUC2026PROF" autocomplete="off">
-                <p class="text-[11px] text-slate-500 mt-1">Solo para el registro inicial. Déjalo vacío si eres estudiante.</p>
-            </div>
-
             <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
                 <input type="checkbox" id="toggleProfesor" class="w-4 h-4 accent-cyan-400">
                 <span>Soy profesor (al registrarme)</span>
             </label>
+
+            <div id="profesorBlock" class="hidden glass-soft rounded-xl p-3">
+                <label class="text-xs text-slate-400 uppercase tracking-wider">Código de profesor</label>
+                <input id="inputCodigoProfesor" type="text" placeholder="Código entregado por el docente" autocomplete="off">
+                <p class="text-[11px] text-slate-500 mt-1">Solo para el registro inicial. Déjalo vacío si eres estudiante.</p>
+            </div>
 
             <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
                 <input type="checkbox" id="toggleSeguridad" class="w-4 h-4 accent-cyan-400">
                 <span>Configurar pregunta de seguridad (al registrarme)</span>
             </label>
 
-            <div id="seguridadBlock" class="hidden glass-soft rounded-xl p-3 mt-1 space-y-2">
+            <div id="seguridadBlock" class="hidden glass-soft rounded-xl p-3 space-y-2">
                 <div>
                     <label class="text-xs text-slate-400 uppercase tracking-wider">Pregunta</label>
                     <select id="inputPregunta">
