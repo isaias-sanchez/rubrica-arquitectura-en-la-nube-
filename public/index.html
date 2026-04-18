@@ -1,0 +1,1472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nube Nocturna · Chat del Salón CUC v3</title>
+
+    <!-- Tailwind JIT vía CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js para escena 3D -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- GSAP para animaciones -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+    <script>
+    tailwind.config = {
+        theme: {
+            extend: {
+                colors: {
+                    brand: {
+                        cyan:   "#06b6d4",
+                        violet: "#8b5cf6",
+                        amber:  "#f59e0b",
+                        rose:   "#f43f5e",
+                        emerald:"#10b981"
+                    }
+                },
+                fontFamily: {
+                    display: ["'Space Grotesk'", "system-ui", "sans-serif"],
+                    body: ["Inter", "system-ui", "sans-serif"]
+                }
+            }
+        }
+    };
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+
+    <style>
+        html, body { height: 100%; }
+        body {
+            font-family: "Inter", system-ui, sans-serif;
+            color: #e2e8f0;
+            background: radial-gradient(ellipse at top, #1e1b4b 0%, #0f172a 60%, #020617 100%);
+            overflow: hidden;
+        }
+        h1, h2, h3, .font-display { font-family: "Space Grotesk", system-ui, sans-serif; letter-spacing: -0.01em; }
+
+        /* Escena 3D fondo */
+        #bg-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Aurora overlay */
+        .aurora {
+            position: fixed;
+            inset: 0;
+            z-index: 1;
+            pointer-events: none;
+            background:
+                radial-gradient(1200px 600px at 10% 10%, rgba(6,182,212,0.18), transparent 60%),
+                radial-gradient(900px 500px at 90% 20%, rgba(139,92,246,0.22), transparent 60%),
+                radial-gradient(800px 600px at 50% 100%, rgba(245,158,11,0.10), transparent 60%);
+            mix-blend-mode: screen;
+        }
+
+        /* Glass morphism */
+        .glass {
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(24px) saturate(130%);
+            -webkit-backdrop-filter: blur(24px) saturate(130%);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04);
+        }
+        .glass-soft {
+            background: rgba(255, 255, 255, 0.04);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 100%);
+            color: white;
+            font-weight: 600;
+            border-radius: 12px;
+            padding: 10px 18px;
+            transition: transform .2s ease, box-shadow .2s ease, filter .2s ease;
+            box-shadow: 0 8px 24px rgba(139,92,246,0.35);
+        }
+        .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(6,182,212,0.45); filter: brightness(1.08); }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .btn-ghost {
+            background: rgba(255,255,255,0.06);
+            border: 1px solid rgba(255,255,255,0.10);
+            border-radius: 10px;
+            padding: 8px 14px;
+            color: #e2e8f0;
+            transition: all .18s ease;
+        }
+        .btn-ghost:hover { background: rgba(255,255,255,0.10); border-color: rgba(255,255,255,0.20); }
+
+        .btn-danger {
+            background: rgba(244, 63, 94, 0.18);
+            color: #fecdd3;
+            border: 1px solid rgba(244, 63, 94, 0.35);
+            border-radius: 10px;
+            padding: 6px 12px;
+            transition: all .18s ease;
+        }
+        .btn-danger:hover { background: rgba(244, 63, 94, 0.35); }
+
+        input, textarea, select {
+            background: rgba(2,6,23,0.55);
+            border: 1px solid rgba(255,255,255,0.08);
+            color: #e2e8f0;
+            border-radius: 10px;
+            padding: 10px 14px;
+            width: 100%;
+            outline: none;
+            transition: border-color .15s, box-shadow .15s;
+        }
+        input:focus, textarea:focus, select:focus {
+            border-color: rgba(6,182,212,0.6);
+            box-shadow: 0 0 0 3px rgba(6,182,212,0.18);
+        }
+        select option { background: #0f172a; color: #e2e8f0; }
+
+        .tab-btn {
+            position: relative;
+            padding: 10px 18px;
+            color: #94a3b8;
+            font-weight: 500;
+            border-radius: 12px;
+            transition: color .2s;
+        }
+        .tab-btn.active {
+            color: white;
+            background: rgba(139,92,246,0.18);
+            border: 1px solid rgba(139,92,246,0.35);
+        }
+        .tab-btn:hover:not(.active) { color: #e2e8f0; }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background .15s;
+        }
+        .user-item:hover { background: rgba(255,255,255,0.05); }
+        .user-item.active {
+            background: linear-gradient(90deg, rgba(6,182,212,0.18), rgba(139,92,246,0.18));
+            border: 1px solid rgba(139,92,246,0.30);
+        }
+
+        .avatar {
+            width: 36px; height: 36px;
+            border-radius: 50%;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            flex-shrink: 0;
+            background-size: cover;
+            background-position: center;
+            border: 2px solid rgba(255,255,255,0.12);
+        }
+        .avatar.sm { width: 28px; height: 28px; font-size: 12px; }
+        .avatar.lg { width: 64px; height: 64px; font-size: 22px; }
+
+        .msg {
+            max-width: 70%;
+            padding: 10px 14px;
+            border-radius: 16px;
+            word-wrap: break-word;
+            line-height: 1.45;
+            position: relative;
+        }
+        .msg.me {
+            background: linear-gradient(135deg, rgba(6,182,212,0.30), rgba(139,92,246,0.30));
+            border: 1px solid rgba(139,92,246,0.40);
+            border-bottom-right-radius: 4px;
+            margin-left: auto;
+        }
+        .msg.them {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.08);
+            border-bottom-left-radius: 4px;
+        }
+        .msg .meta { font-size: 11px; opacity: 0.6; margin-top: 4px; }
+        .msg img.attached {
+            max-width: 260px;
+            max-height: 220px;
+            border-radius: 10px;
+            margin-top: 6px;
+            cursor: zoom-in;
+            display: block;
+        }
+
+        .card {
+            position: relative;
+            padding: 16px 18px 16px 22px;
+            border-radius: 14px;
+            margin-bottom: 12px;
+            overflow: hidden;
+        }
+        .card::before {
+            content: "";
+            position: absolute; left: 0; top: 0; bottom: 0;
+            width: 4px;
+        }
+        .card.prio-alta::before    { background: linear-gradient(180deg, #f43f5e, #f59e0b); }
+        .card.prio-media::before   { background: linear-gradient(180deg, #f59e0b, #fbbf24); }
+        .card.prio-baja::before    { background: linear-gradient(180deg, #10b981, #06b6d4); }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.03em;
+            text-transform: uppercase;
+        }
+        .badge-pendiente  { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.30); }
+        .badge-en_progreso{ background: rgba(6,182,212,0.18); color: #67e8f9; border: 1px solid rgba(6,182,212,0.30); }
+        .badge-completada { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.30); }
+        .badge-abierto    { background: rgba(244,63,94,0.18); color: #fda4af; border: 1px solid rgba(244,63,94,0.30); }
+        .badge-en_revision{ background: rgba(139,92,246,0.18); color: #c4b5fd; border: 1px solid rgba(139,92,246,0.30); }
+        .badge-resuelto   { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.30); }
+        .badge-cerrado    { background: rgba(148,163,184,0.18); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.30); }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.25); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(139,92,246,0.40); }
+
+        .modal-backdrop {
+            position: fixed; inset: 0;
+            background: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(8px);
+            z-index: 50;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-backdrop.show { display: flex; }
+        .modal-box {
+            width: min(560px, 94vw);
+            max-height: 88vh;
+            overflow: auto;
+            border-radius: 18px;
+            padding: 24px;
+        }
+
+        .thumb-preview {
+            position: relative;
+            display: inline-block;
+            margin-top: 8px;
+        }
+        .thumb-preview img { max-width: 160px; max-height: 120px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1); }
+        .thumb-preview button {
+            position: absolute; top: -8px; right: -8px;
+            width: 22px; height: 22px; border-radius: 50%;
+            background: #f43f5e; color: white; font-size: 12px;
+            border: 2px solid #0f172a;
+        }
+
+        .role-pill {
+            display: inline-flex; align-items: center; gap: 4px;
+            padding: 2px 8px;
+            font-size: 10px;
+            border-radius: 999px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+        }
+        .role-profesor { background: rgba(245,158,11,0.25); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+        .role-estudiante { background: rgba(6,182,212,0.20); color: #67e8f9; border: 1px solid rgba(6,182,212,0.3); }
+
+        .lightbox {
+            position: fixed; inset: 0; z-index: 100;
+            background: rgba(0,0,0,0.9);
+            display: none;
+            align-items: center; justify-content: center;
+            cursor: zoom-out;
+        }
+        .lightbox.show { display: flex; }
+        .lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 12px; }
+
+        .hidden-native { display: none; }
+
+        @keyframes floaty {
+            0%,100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .floaty { animation: floaty 4s ease-in-out infinite; }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #06b6d4 0%, #8b5cf6 50%, #f59e0b 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+    </style>
+</head>
+<body>
+
+<canvas id="bg-canvas"></canvas>
+<div class="aurora"></div>
+
+<!-- ═══════════════════ LOGIN VIEW ═══════════════════ -->
+<div id="loginView" class="relative z-10 min-h-screen flex items-center justify-center p-6">
+    <div class="glass rounded-3xl p-10 w-full max-w-md floaty">
+        <div class="text-center mb-8">
+            <div class="inline-flex items-center gap-2 mb-3">
+                <span class="text-3xl">☁️</span>
+                <h1 class="text-3xl font-display font-bold gradient-text">Nube Nocturna</h1>
+            </div>
+            <p class="text-slate-400 text-sm">Chat del salón · Arquitectura en la Nube · CUC</p>
+        </div>
+
+        <div class="space-y-4">
+            <div>
+                <label class="text-xs text-slate-400 uppercase tracking-wider">Usuario</label>
+                <input id="inputUser" type="text" placeholder="tu username" autocomplete="username">
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase tracking-wider">Contraseña</label>
+                <input id="inputPass" type="password" placeholder="••••••" autocomplete="current-password">
+            </div>
+
+            <div id="profesorBlock" class="hidden glass-soft rounded-xl p-3 mt-2">
+                <label class="text-xs text-slate-400 uppercase tracking-wider">Código de profesor</label>
+                <input id="inputCodigoProfesor" type="text" placeholder="CUC2026PROF" autocomplete="off">
+                <p class="text-[11px] text-slate-500 mt-1">Solo para el registro inicial. Déjalo vacío si eres estudiante.</p>
+            </div>
+
+            <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
+                <input type="checkbox" id="toggleProfesor" class="w-4 h-4 accent-cyan-400">
+                <span>Soy profesor (al registrarme)</span>
+            </label>
+
+            <label class="flex items-center gap-2 text-sm text-slate-300 cursor-pointer">
+                <input type="checkbox" id="toggleSeguridad" class="w-4 h-4 accent-cyan-400">
+                <span>Configurar pregunta de seguridad (al registrarme)</span>
+            </label>
+
+            <div id="seguridadBlock" class="hidden glass-soft rounded-xl p-3 mt-1 space-y-2">
+                <div>
+                    <label class="text-xs text-slate-400 uppercase tracking-wider">Pregunta</label>
+                    <select id="inputPregunta">
+                        <option value="¿Nombre de tu primera mascota?">¿Nombre de tu primera mascota?</option>
+                        <option value="¿Ciudad donde naciste?">¿Ciudad donde naciste?</option>
+                        <option value="¿Apellido de soltera de tu madre?">¿Apellido de soltera de tu madre?</option>
+                        <option value="¿Nombre de tu mejor amigo de infancia?">¿Nombre de tu mejor amigo de infancia?</option>
+                        <option value="¿Nombre de tu profesor favorito?">¿Nombre de tu profesor favorito?</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 uppercase tracking-wider">Respuesta</label>
+                    <input id="inputRespuesta" type="text" placeholder="Tu respuesta" autocomplete="off">
+                    <p class="text-[11px] text-slate-500 mt-1">No distingue mayúsculas/minúsculas. Recuérdala para recuperar tu contraseña.</p>
+                </div>
+            </div>
+
+            <div class="flex gap-3 pt-2">
+                <button id="btnLogin" class="btn-primary flex-1">Ingresar</button>
+                <button id="btnRegister" class="btn-ghost flex-1">Registrarme</button>
+            </div>
+
+            <div class="text-center">
+                <button id="linkRecuperar" class="text-[12px] text-cyan-300 hover:text-cyan-200 underline underline-offset-2">¿Olvidaste tu contraseña?</button>
+            </div>
+
+            <p id="authError" class="text-rose-400 text-sm text-center hidden"></p>
+        </div>
+
+        <p class="text-[11px] text-slate-500 text-center mt-6">v3 · Three.js + GSAP + Tailwind · Azure Blob Storage</p>
+    </div>
+</div>
+
+<!-- ═══════════════════ APP VIEW ═══════════════════ -->
+<div id="appView" class="hidden relative z-10 h-screen">
+    <div class="h-full flex flex-col md:flex-row gap-3 p-3">
+
+        <aside class="glass rounded-2xl w-full md:w-72 flex flex-col p-4 shrink-0">
+            <div class="flex items-center gap-3 pb-4 border-b border-white/5 cursor-pointer" id="meHeader">
+                <div id="meAvatar" class="avatar lg">?</div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span id="meUsername" class="font-semibold truncate">—</span>
+                        <span id="meRole" class="role-pill role-estudiante">ESTUD.</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Click para cambiar avatar</p>
+                </div>
+            </div>
+
+            <div class="mt-4 mb-2 flex items-center justify-between">
+                <h2 class="text-xs uppercase tracking-wider text-slate-400">Compañeros</h2>
+                <span id="usersCount" class="text-[11px] text-slate-500">0</span>
+            </div>
+            <div id="usersList" class="flex-1 overflow-y-auto space-y-1 pr-1"></div>
+
+            <button id="btnLogout" class="btn-ghost mt-3 text-sm">Cerrar sesión</button>
+        </aside>
+
+        <main class="glass rounded-2xl flex-1 flex flex-col overflow-hidden">
+            <div class="flex items-center justify-between gap-3 px-5 py-3 border-b border-white/5">
+                <div class="flex gap-2">
+                    <button class="tab-btn active" data-tab="chat">💬 Chat</button>
+                    <button class="tab-btn" data-tab="tareas">✅ Tareas</button>
+                    <button class="tab-btn" data-tab="tickets">🎫 Tickets</button>
+                </div>
+                <div class="text-right">
+                    <p id="chatHeaderTitle" class="font-display font-semibold">Salón completo</p>
+                    <p class="text-[11px] text-slate-500">Arquitectura en la Nube · CUC 2026</p>
+                </div>
+            </div>
+
+            <section id="tabChat" class="tab-panel flex-1 flex flex-col overflow-hidden">
+                <div id="chatMessages" class="flex-1 overflow-y-auto p-5 space-y-3"></div>
+                <div class="border-t border-white/5 p-3">
+                    <div id="chatImagePreview" class="hidden px-2 pb-2"></div>
+                    <div class="flex items-center gap-2">
+                        <input type="file" id="chatFileInput" accept="image/*" class="hidden-native">
+                        <button id="btnChatAttach" class="btn-ghost" title="Adjuntar imagen">📎</button>
+                        <input id="chatInput" type="text" placeholder="Escribe un mensaje..." class="flex-1">
+                        <button id="btnSendMsg" class="btn-primary">Enviar</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="tabTareas" class="tab-panel hidden flex-1 overflow-hidden flex flex-col">
+                <div class="flex items-center justify-between px-5 py-3 border-b border-white/5">
+                    <h3 class="font-display font-semibold">Tareas del salón</h3>
+                    <button id="btnNuevaTarea" class="btn-primary hidden">+ Nueva Tarea</button>
+                </div>
+                <div id="tareasList" class="flex-1 overflow-y-auto p-5"></div>
+            </section>
+
+            <section id="tabTickets" class="tab-panel hidden flex-1 overflow-hidden flex flex-col">
+                <div class="flex items-center justify-between px-5 py-3 border-b border-white/5">
+                    <h3 class="font-display font-semibold">Tickets del salón</h3>
+                    <button id="btnNuevoTicket" class="btn-primary">+ Nuevo Ticket</button>
+                </div>
+                <div id="ticketsList" class="flex-1 overflow-y-auto p-5"></div>
+            </section>
+
+        </main>
+    </div>
+</div>
+
+<!-- MODAL: Nueva Tarea -->
+<div id="modalTarea" class="modal-backdrop">
+    <div class="modal-box glass">
+        <h3 class="font-display text-xl font-bold mb-4 gradient-text">Nueva Tarea</h3>
+        <div class="space-y-3">
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Título</label>
+                <input id="tareaTitulo" type="text" placeholder="Ej: Leer capítulo 3">
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Descripción</label>
+                <textarea id="tareaDescripcion" rows="3" placeholder="Detalles opcionales"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-xs text-slate-400 uppercase">Asignar a</label>
+                    <select id="tareaAsignadoA"></select>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 uppercase">Prioridad</label>
+                    <select id="tareaPrioridad">
+                        <option value="baja">Baja</option>
+                        <option value="media" selected>Media</option>
+                        <option value="alta">Alta</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Fecha límite (opcional)</label>
+                <input id="tareaFecha" type="date">
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Imagen adjunta (opcional)</label>
+                <input type="file" id="tareaFile" accept="image/*" class="hidden-native">
+                <button id="btnTareaUpload" class="btn-ghost mt-1">📎 Seleccionar imagen</button>
+                <div id="tareaImagePreview" class="thumb-preview hidden"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button class="btn-ghost" data-close="modalTarea">Cancelar</button>
+                <button id="btnCrearTarea" class="btn-primary">Crear Tarea</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Nuevo Ticket -->
+<div id="modalTicket" class="modal-backdrop">
+    <div class="modal-box glass">
+        <h3 class="font-display text-xl font-bold mb-4 gradient-text">Nuevo Ticket</h3>
+        <div class="space-y-3">
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Título</label>
+                <input id="ticketTitulo" type="text" placeholder="Ej: No puedo acceder al PDF">
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Descripción</label>
+                <textarea id="ticketDescripcion" rows="4" placeholder="Describe el problema..."></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="text-xs text-slate-400 uppercase">Categoría</label>
+                    <select id="ticketCategoria">
+                        <option value="academico">Académico</option>
+                        <option value="tecnico">Técnico</option>
+                        <option value="otro">Otro</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 uppercase">Prioridad</label>
+                    <select id="ticketPrioridad">
+                        <option value="baja">Baja</option>
+                        <option value="media" selected>Media</option>
+                        <option value="alta">Alta</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Imagen adjunta (opcional)</label>
+                <input type="file" id="ticketFile" accept="image/*" class="hidden-native">
+                <button id="btnTicketUpload" class="btn-ghost mt-1">📎 Seleccionar imagen</button>
+                <div id="ticketImagePreview" class="thumb-preview hidden"></div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button class="btn-ghost" data-close="modalTicket">Cancelar</button>
+                <button id="btnCrearTicket" class="btn-primary">Crear Ticket</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Responder Ticket -->
+<div id="modalRespuesta" class="modal-backdrop">
+    <div class="modal-box glass">
+        <h3 class="font-display text-xl font-bold mb-4 gradient-text">Responder ticket</h3>
+        <p id="respuestaTitulo" class="text-sm text-slate-400 mb-3"></p>
+        <div class="space-y-3">
+            <textarea id="respuestaTexto" rows="4" placeholder="Tu respuesta..."></textarea>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Nuevo estado</label>
+                <select id="respuestaEstado">
+                    <option value="en_revision">En revisión</option>
+                    <option value="resuelto">Resuelto</option>
+                    <option value="cerrado">Cerrado</option>
+                    <option value="abierto">Re-abrir</option>
+                </select>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button class="btn-ghost" data-close="modalRespuesta">Cancelar</button>
+                <button id="btnGuardarRespuesta" class="btn-primary">Guardar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Recuperar contraseña -->
+<div id="modalRecuperar" class="modal-backdrop">
+    <div class="modal-box glass">
+        <h3 class="font-display text-xl font-bold mb-4 gradient-text">Recuperar contraseña</h3>
+
+        <!-- Paso 1: pedir username -->
+        <div id="recuperarPaso1" class="space-y-3">
+            <p class="text-sm text-slate-400">Ingresa tu usuario. Si tienes pregunta de seguridad configurada, te la mostraremos para verificar tu identidad.</p>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Usuario</label>
+                <input id="recUsername" type="text" placeholder="tu username" autocomplete="username">
+            </div>
+            <p id="recError1" class="text-rose-400 text-sm hidden"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button class="btn-ghost" data-close="modalRecuperar">Cancelar</button>
+                <button id="btnRecuperarPaso1" class="btn-primary">Continuar</button>
+            </div>
+        </div>
+
+        <!-- Paso 2: pregunta + respuesta + nueva password -->
+        <div id="recuperarPaso2" class="hidden space-y-3">
+            <div class="glass-soft rounded-xl p-3">
+                <p class="text-xs text-slate-400 uppercase mb-1">Pregunta de seguridad</p>
+                <p id="recPregunta" class="text-sm font-medium">—</p>
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Respuesta</label>
+                <input id="recRespuesta" type="text" placeholder="Tu respuesta" autocomplete="off">
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Nueva contraseña</label>
+                <input id="recNuevaPassword" type="password" placeholder="Mínimo 4 caracteres" autocomplete="new-password">
+            </div>
+            <div>
+                <label class="text-xs text-slate-400 uppercase">Confirmar contraseña</label>
+                <input id="recConfirmPassword" type="password" placeholder="Repítela" autocomplete="new-password">
+            </div>
+            <p id="recError2" class="text-rose-400 text-sm hidden"></p>
+            <p id="recOk" class="text-emerald-400 text-sm hidden"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button class="btn-ghost" data-close="modalRecuperar">Cancelar</button>
+                <button id="btnRecuperarPaso2" class="btn-primary">Cambiar contraseña</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: Avatar -->
+<div id="modalAvatar" class="modal-backdrop">
+    <div class="modal-box glass">
+        <h3 class="font-display text-xl font-bold mb-4 gradient-text">Cambiar avatar</h3>
+        <div class="flex items-center gap-4 mb-4">
+            <div id="avatarPreview" class="avatar lg">?</div>
+            <div class="flex-1">
+                <input type="file" id="avatarFile" accept="image/*" class="hidden-native">
+                <button id="btnAvatarUpload" class="btn-ghost">📎 Seleccionar imagen</button>
+                <p class="text-[11px] text-slate-500 mt-2">Máx 5MB. Se sube a Azure Blob Storage.</p>
+            </div>
+        </div>
+        <div class="flex justify-end gap-2">
+            <button class="btn-ghost" data-close="modalAvatar">Cancelar</button>
+            <button id="btnQuitarAvatar" class="btn-danger">Quitar</button>
+            <button id="btnGuardarAvatar" class="btn-primary">Guardar</button>
+        </div>
+    </div>
+</div>
+
+<div id="lightbox" class="lightbox"><img id="lightboxImg" src="" alt=""></div>
+
+<script>
+// ═════════════════════════════════════════════════════
+//   Escena 3D de fondo: partículas + geometrías wireframe
+// ═════════════════════════════════════════════════════
+(function init3D() {
+    const canvas = document.getElementById("bg-canvas");
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 2000);
+    camera.position.z = 50;
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setClearColor(0x000000, 0);
+
+    // Partículas
+    const particleCount = 650;
+    const positions = new Float32Array(particleCount * 3);
+    const colors = new Float32Array(particleCount * 3);
+    const palette = [
+        [0.024, 0.714, 0.831],
+        [0.545, 0.361, 0.965],
+        [0.961, 0.620, 0.043]
+    ];
+    for (let i = 0; i < particleCount; i++) {
+        positions[i * 3]     = (Math.random() - 0.5) * 180;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 120;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 200;
+        const c = palette[Math.floor(Math.random() * palette.length)];
+        colors[i * 3] = c[0]; colors[i * 3 + 1] = c[1]; colors[i * 3 + 2] = c[2];
+    }
+    const particlesGeom = new THREE.BufferGeometry();
+    particlesGeom.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+    particlesGeom.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const particlesMat = new THREE.PointsMaterial({
+        size: 0.8, vertexColors: true, transparent: true, opacity: 0.9,
+        sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false
+    });
+    const particles = new THREE.Points(particlesGeom, particlesMat);
+    scene.add(particles);
+
+    // Cubo wireframe central (simboliza la nube)
+    const cubeGeom = new THREE.BoxGeometry(14, 14, 14, 2, 2, 2);
+    const cubeWire = new THREE.EdgesGeometry(cubeGeom);
+    const cube = new THREE.LineSegments(cubeWire, new THREE.LineBasicMaterial({ color: 0x8b5cf6, transparent: true, opacity: 0.65 }));
+    scene.add(cube);
+
+    // Icosaedros orbitando
+    const icoGeom = new THREE.IcosahedronGeometry(8, 1);
+    const icoWire = new THREE.WireframeGeometry(icoGeom);
+    const ico = new THREE.LineSegments(icoWire, new THREE.LineBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.35 }));
+    ico.position.set(28, -14, -6);
+    scene.add(ico);
+
+    const ico2 = new THREE.LineSegments(icoWire, new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.25 }));
+    ico2.position.set(-30, 16, -10);
+    ico2.scale.set(0.7, 0.7, 0.7);
+    scene.add(ico2);
+
+    const mouse = { x: 0, y: 0 };
+    window.addEventListener("mousemove", e => {
+        mouse.x = (e.clientX / window.innerWidth - 0.5) * 2;
+        mouse.y = (e.clientY / window.innerHeight - 0.5) * 2;
+    });
+    window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate(t) {
+        requestAnimationFrame(animate);
+        const time = t * 0.0003;
+        particles.rotation.y = time * 0.15;
+        particles.rotation.x = time * 0.08;
+        cube.rotation.x = time * 0.6;
+        cube.rotation.y = time * 0.8;
+        ico.rotation.x = time * 0.4;
+        ico.rotation.y = time * -0.6;
+        ico2.rotation.x = time * -0.3;
+        ico2.rotation.z = time * 0.5;
+        camera.position.x += (mouse.x * 8 - camera.position.x) * 0.03;
+        camera.position.y += (-mouse.y * 6 - camera.position.y) * 0.03;
+        camera.lookAt(0, 0, 0);
+        renderer.render(scene, camera);
+    }
+    animate(0);
+})();
+
+// ═════════════════════════════════════════════════════
+//   Estado y utilidades
+// ═════════════════════════════════════════════════════
+const API = location.origin;
+const state = {
+    me: null,
+    users: [],
+    chatPeer: null,
+    tab: "chat",
+    chatImageUrl: "",
+    tareaImageUrl: "",
+    ticketImageUrl: "",
+    avatarUrlTemp: "",
+    ticketEnResponder: null,
+    refreshTimer: null
+};
+
+function escapeHtml(str) {
+    return String(str ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+}
+
+function userColor(username) {
+    let h = 0;
+    for (let i = 0; i < username.length; i++) h = (h * 31 + username.charCodeAt(i)) >>> 0;
+    const hue = h % 360;
+    return `linear-gradient(135deg, hsl(${hue},70%,50%), hsl(${(hue+60)%360},70%,45%))`;
+}
+
+function avatarHTML(user, size = "") {
+    const cls = "avatar " + size;
+    if (user?.avatarUrl) {
+        return `<span class="${cls}" style="background-image:url('${escapeHtml(user.avatarUrl)}')"></span>`;
+    }
+    const initial = (user?.username || "?").charAt(0).toUpperCase();
+    return `<span class="${cls}" style="background:${userColor(user?.username || "?")}">${escapeHtml(initial)}</span>`;
+}
+
+function timeShort(d) {
+    const dt = new Date(d);
+    const today = new Date();
+    const sameDay = dt.toDateString() === today.toDateString();
+    if (sameDay) return dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return dt.toLocaleDateString([], { day: "2-digit", month: "short" }) + " " + dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+async function api(path, opts = {}) {
+    const res = await fetch(API + path, {
+        headers: opts.body instanceof FormData ? {} : { "Content-Type": "application/json" },
+        ...opts
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+    return data;
+}
+
+async function uploadImage(file) {
+    const fd = new FormData();
+    fd.append("imagen", file);
+    const r = await fetch(API + "/upload", { method: "POST", body: fd });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error || "Error al subir");
+    return data.url;
+}
+
+// ═════════════════════════════════════════════════════
+//   LOGIN / REGISTRO
+// ═════════════════════════════════════════════════════
+const loginView = document.getElementById("loginView");
+const appView = document.getElementById("appView");
+const authError = document.getElementById("authError");
+
+document.getElementById("toggleProfesor").addEventListener("change", (e) => {
+    document.getElementById("profesorBlock").classList.toggle("hidden", !e.target.checked);
+});
+document.getElementById("toggleSeguridad").addEventListener("change", (e) => {
+    document.getElementById("seguridadBlock").classList.toggle("hidden", !e.target.checked);
+});
+
+function showAuthError(msg) {
+    authError.textContent = msg;
+    authError.classList.remove("hidden");
+    gsap.fromTo(authError, { x: -8 }, { x: 0, duration: 0.4, ease: "elastic.out(1,0.4)" });
+}
+
+document.getElementById("btnLogin").addEventListener("click", async () => {
+    authError.classList.add("hidden");
+    const username = document.getElementById("inputUser").value.trim();
+    const password = document.getElementById("inputPass").value;
+    if (!username || !password) return showAuthError("Usuario y contraseña son obligatorios");
+    try {
+        const data = await api("/login", { method: "POST", body: JSON.stringify({ username, password }) });
+        state.me = { username: data.username, rol: data.rol, avatarUrl: data.avatarUrl || "" };
+        enterApp();
+    } catch (e) { showAuthError(e.message); }
+});
+
+document.getElementById("btnRegister").addEventListener("click", async () => {
+    authError.classList.add("hidden");
+    const username = document.getElementById("inputUser").value.trim();
+    const password = document.getElementById("inputPass").value;
+    const codigoProfesor = document.getElementById("toggleProfesor").checked
+        ? document.getElementById("inputCodigoProfesor").value.trim()
+        : "";
+    let preguntaSeguridad = "";
+    let respuestaSeguridad = "";
+    if (document.getElementById("toggleSeguridad").checked) {
+        preguntaSeguridad = document.getElementById("inputPregunta").value;
+        respuestaSeguridad = document.getElementById("inputRespuesta").value.trim();
+        if (!respuestaSeguridad) return showAuthError("Si activas la pregunta de seguridad, la respuesta es obligatoria");
+    }
+    if (!username || !password) return showAuthError("Usuario y contraseña son obligatorios");
+    try {
+        await api("/registro", {
+            method: "POST",
+            body: JSON.stringify({ username, password, codigoProfesor, preguntaSeguridad, respuestaSeguridad })
+        });
+        const data = await api("/login", { method: "POST", body: JSON.stringify({ username, password }) });
+        state.me = { username: data.username, rol: data.rol, avatarUrl: data.avatarUrl || "" };
+        enterApp();
+    } catch (e) { showAuthError(e.message); }
+});
+
+["inputUser","inputPass","inputCodigoProfesor"].forEach(id => {
+    document.getElementById(id).addEventListener("keydown", (e) => {
+        if (e.key === "Enter") document.getElementById("btnLogin").click();
+    });
+});
+
+document.getElementById("btnLogout").addEventListener("click", () => {
+    state.me = null;
+    if (state.refreshTimer) clearInterval(state.refreshTimer);
+    appView.classList.add("hidden");
+    loginView.classList.remove("hidden");
+    gsap.fromTo(loginView, { opacity: 0 }, { opacity: 1, duration: 0.5 });
+});
+
+// ═════════════════════════════════════════════════════
+//   Entrar a la app
+// ═════════════════════════════════════════════════════
+async function enterApp() {
+    gsap.to(loginView, { opacity: 0, scale: 0.95, duration: 0.4, onComplete: () => {
+        loginView.classList.add("hidden");
+        loginView.style.opacity = 1;
+        loginView.style.transform = "";
+        appView.classList.remove("hidden");
+        gsap.fromTo(appView, { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.6, ease: "power3.out" });
+    }});
+
+    document.getElementById("meUsername").textContent = state.me.username;
+    const rolPill = document.getElementById("meRole");
+    rolPill.textContent = state.me.rol === "profesor" ? "PROFESOR" : "ESTUD.";
+    rolPill.className = "role-pill " + (state.me.rol === "profesor" ? "role-profesor" : "role-estudiante");
+
+    // Renderizar avatar header
+    renderMeAvatar();
+
+    document.getElementById("btnNuevaTarea").classList.toggle("hidden", state.me.rol !== "profesor");
+
+    await refreshAll();
+    setActiveTab("chat");
+
+    if (state.refreshTimer) clearInterval(state.refreshTimer);
+    state.refreshTimer = setInterval(() => refreshActive().catch(() => {}), 3000);
+}
+
+function renderMeAvatar() {
+    const slot = document.getElementById("meAvatar");
+    const u = { username: state.me.username, avatarUrl: state.me.avatarUrl };
+    const newHtml = avatarHTML(u, "lg");
+    const tmp = document.createElement("div");
+    tmp.innerHTML = newHtml;
+    const newEl = tmp.firstChild;
+    newEl.id = "meAvatar";
+    slot.replaceWith(newEl);
+}
+
+async function refreshAll() {
+    state.users = await api("/usuarios");
+    renderUsers();
+    await refreshActive();
+}
+
+async function refreshActive() {
+    if (state.tab === "chat") await loadMessages();
+    if (state.tab === "tareas") await loadTareas();
+    if (state.tab === "tickets") await loadTickets();
+}
+
+document.getElementById("meHeader").addEventListener("click", () => {
+    state.avatarUrlTemp = state.me.avatarUrl || "";
+    renderAvatarPreview();
+    openModal("modalAvatar");
+});
+
+// ═════════════════════════════════════════════════════
+//   Tabs
+// ═════════════════════════════════════════════════════
+document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => setActiveTab(btn.dataset.tab));
+});
+
+function setActiveTab(tab) {
+    state.tab = tab;
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+    const panels = {
+        chat: document.getElementById("tabChat"),
+        tareas: document.getElementById("tabTareas"),
+        tickets: document.getElementById("tabTickets")
+    };
+    Object.entries(panels).forEach(([k, el]) => el.classList.toggle("hidden", k !== tab));
+    const active = panels[tab];
+    gsap.fromTo(active, { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" });
+    refreshActive().catch(() => {});
+}
+
+// ═════════════════════════════════════════════════════
+//   Sidebar: usuarios
+// ═════════════════════════════════════════════════════
+function renderUsers() {
+    const list = document.getElementById("usersList");
+    document.getElementById("usersCount").textContent = state.users.length;
+
+    const others = state.users.filter(u => u.username !== state.me.username);
+
+    let html = `
+        <div class="user-item ${state.chatPeer === null ? "active" : ""}" data-peer="">
+            <div class="avatar" style="background:linear-gradient(135deg,#06b6d4,#8b5cf6)">🏫</div>
+            <div class="flex-1 min-w-0">
+                <div class="font-medium">Salón completo</div>
+                <div class="text-[11px] text-slate-400">Chat grupal</div>
+            </div>
+        </div>
+    `;
+    html += others.map(u => `
+        <div class="user-item ${state.chatPeer === u.username ? "active" : ""}" data-peer="${escapeHtml(u.username)}">
+            ${avatarHTML(u)}
+            <div class="flex-1 min-w-0">
+                <div class="font-medium truncate">${escapeHtml(u.username)}</div>
+                <div class="text-[11px] ${u.rol === 'profesor' ? 'text-amber-300' : 'text-slate-400'}">${u.rol}</div>
+            </div>
+        </div>
+    `).join("");
+    list.innerHTML = html;
+
+    list.querySelectorAll(".user-item").forEach(el => {
+        el.addEventListener("click", () => {
+            const peer = el.dataset.peer || null;
+            state.chatPeer = peer;
+            document.getElementById("chatHeaderTitle").textContent = peer ? "💌 " + peer : "Salón completo";
+            renderUsers();
+            setActiveTab("chat");
+        });
+    });
+
+    const sel = document.getElementById("tareaAsignadoA");
+    sel.innerHTML = state.users.map(u => `<option value="${escapeHtml(u.username)}">${escapeHtml(u.username)}${u.rol === 'profesor' ? ' (profesor)' : ''}</option>`).join("");
+}
+
+// ═════════════════════════════════════════════════════
+//   CHAT
+// ═════════════════════════════════════════════════════
+const chatMessages = document.getElementById("chatMessages");
+
+async function loadMessages() {
+    const msgs = await api("/mensajes/" + encodeURIComponent(state.me.username));
+    const filtered = msgs.filter(m => {
+        if (state.chatPeer === null) return m.para === null;
+        return (m.de === state.me.username && m.para === state.chatPeer) ||
+               (m.de === state.chatPeer && m.para === state.me.username);
+    });
+    renderMessages(filtered);
+}
+
+function renderMessages(msgs) {
+    const userMap = {};
+    state.users.forEach(u => userMap[u.username] = u);
+    const atBottom = chatMessages.scrollTop + chatMessages.clientHeight >= chatMessages.scrollHeight - 40;
+
+    chatMessages.innerHTML = msgs.map(m => {
+        const isMe = m.de === state.me.username;
+        const u = userMap[m.de] || { username: m.de };
+        const imgHtml = m.imagenUrl ? `<img class="attached" src="${escapeHtml(m.imagenUrl)}" data-full="${escapeHtml(m.imagenUrl)}">` : "";
+        const txtHtml = m.mensaje ? `<div>${escapeHtml(m.mensaje)}</div>` : "";
+        return `
+            <div class="flex items-end gap-2 ${isMe ? 'justify-end' : ''}">
+                ${!isMe ? avatarHTML(u, "sm") : ""}
+                <div class="msg ${isMe ? 'me' : 'them'}">
+                    ${!isMe ? `<div class="text-[11px] opacity-70 mb-1 font-medium">${escapeHtml(m.de)}</div>` : ""}
+                    ${txtHtml}
+                    ${imgHtml}
+                    <div class="meta">${timeShort(m.fecha)}</div>
+                </div>
+                ${isMe ? avatarHTML(u, "sm") : ""}
+            </div>
+        `;
+    }).join("");
+
+    chatMessages.querySelectorAll("img.attached").forEach(img => {
+        img.addEventListener("click", () => openLightbox(img.dataset.full));
+    });
+
+    if (atBottom) chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+document.getElementById("btnChatAttach").addEventListener("click", () => document.getElementById("chatFileInput").click());
+
+document.getElementById("chatFileInput").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const preview = document.getElementById("chatImagePreview");
+    preview.innerHTML = `<div class="thumb-preview"><img src="${URL.createObjectURL(file)}"><button title="Quitar">×</button></div><p class="text-[11px] text-slate-400 mt-1">Subiendo...</p>`;
+    preview.classList.remove("hidden");
+    try {
+        const url = await uploadImage(file);
+        state.chatImageUrl = url;
+        preview.querySelector("p").textContent = "Listo para enviar";
+        preview.querySelector("button").addEventListener("click", clearChatImage);
+    } catch (err) {
+        preview.innerHTML = `<p class="text-rose-400 text-xs">${escapeHtml(err.message)}</p>`;
+        state.chatImageUrl = "";
+    }
+    e.target.value = "";
+});
+
+function clearChatImage() {
+    state.chatImageUrl = "";
+    const p = document.getElementById("chatImagePreview");
+    p.innerHTML = "";
+    p.classList.add("hidden");
+}
+
+document.getElementById("btnSendMsg").addEventListener("click", sendMessage);
+document.getElementById("chatInput").addEventListener("keydown", (e) => { if (e.key === "Enter") sendMessage(); });
+
+async function sendMessage() {
+    const input = document.getElementById("chatInput");
+    const texto = input.value.trim();
+    if (!texto && !state.chatImageUrl) return;
+    try {
+        await api("/mensaje", {
+            method: "POST",
+            body: JSON.stringify({
+                de: state.me.username,
+                para: state.chatPeer,
+                mensaje: texto,
+                imagenUrl: state.chatImageUrl
+            })
+        });
+        input.value = "";
+        clearChatImage();
+        await loadMessages();
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+    } catch (err) { alert(err.message); }
+}
+
+// ═════════════════════════════════════════════════════
+//   TAREAS
+// ═════════════════════════════════════════════════════
+async function loadTareas() {
+    const tareas = await api("/tareas");
+    const list = document.getElementById("tareasList");
+    if (!tareas.length) {
+        list.innerHTML = `<div class="text-center text-slate-400 py-12">
+            <div class="text-4xl mb-2">📋</div>
+            <p>Aún no hay tareas.${state.me.rol === 'profesor' ? ' Crea la primera →' : ''}</p>
+        </div>`;
+        return;
+    }
+
+    list.innerHTML = tareas.map(t => {
+        const prio = t.prioridad || "media";
+        const esMiTarea = t.asignadoA === state.me.username;
+        const soyCreador = t.creadoPor === state.me.username;
+        const btns = [];
+
+        if (esMiTarea && t.estado === "pendiente") btns.push(`<button class="btn-ghost text-xs" data-action="iniciar" data-id="${t._id}">▶️ Iniciar</button>`);
+        if (esMiTarea && t.estado === "en_progreso") btns.push(`<button class="btn-primary text-xs" style="padding:6px 12px" data-action="completar" data-id="${t._id}">✅ Completar</button>`);
+        if (soyCreador || state.me.rol === "profesor") btns.push(`<button class="btn-danger text-xs" data-action="eliminar-tarea" data-id="${t._id}">🗑️</button>`);
+
+        const img = t.imagenUrl ? `<img class="attached mt-3 cursor-zoom-in" style="max-height:160px;border-radius:10px" src="${escapeHtml(t.imagenUrl)}" data-full="${escapeHtml(t.imagenUrl)}">` : "";
+
+        return `
+            <div class="card glass-soft prio-${prio}">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h4 class="font-display font-semibold text-lg">${escapeHtml(t.titulo)}</h4>
+                            <span class="badge badge-${t.estado}">${t.estado.replace('_',' ')}</span>
+                        </div>
+                        ${t.descripcion ? `<p class="text-slate-300 text-sm mt-1">${escapeHtml(t.descripcion)}</p>` : ""}
+                        ${img}
+                        <div class="flex gap-4 text-xs text-slate-400 mt-3 flex-wrap">
+                            <span>👤 <b>${escapeHtml(t.asignadoA)}</b></span>
+                            <span>✍️ ${escapeHtml(t.creadoPor)}</span>
+                            <span>📅 ${timeShort(t.createdAt)}</span>
+                            ${t.fechaLimite ? `<span class="text-amber-300">⏰ ${new Date(t.fechaLimite).toLocaleDateString()}</span>` : ""}
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2 items-end shrink-0">${btns.join("")}</div>
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    gsap.fromTo(list.querySelectorAll(".card"), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.05, ease: "power2.out" });
+
+    list.querySelectorAll("img.attached").forEach(i => i.addEventListener("click", () => openLightbox(i.dataset.full)));
+    list.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onTareaAction));
+}
+
+async function onTareaAction(e) {
+    const action = e.target.dataset.action;
+    const id = e.target.dataset.id;
+    try {
+        if (action === "iniciar") await api("/tarea/" + id, { method: "PATCH", body: JSON.stringify({ estado: "en_progreso" }) });
+        if (action === "completar") await api("/tarea/" + id, { method: "PATCH", body: JSON.stringify({ estado: "completada" }) });
+        if (action === "eliminar-tarea") {
+            if (!confirm("¿Eliminar tarea?")) return;
+            await api("/tarea/" + id, { method: "DELETE" });
+        }
+        await loadTareas();
+    } catch (err) { alert(err.message); }
+}
+
+document.getElementById("btnNuevaTarea").addEventListener("click", () => {
+    ["tareaTitulo","tareaDescripcion","tareaFecha"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("tareaPrioridad").value = "media";
+    state.tareaImageUrl = "";
+    const p = document.getElementById("tareaImagePreview");
+    p.innerHTML = ""; p.classList.add("hidden");
+    openModal("modalTarea");
+});
+
+document.getElementById("btnTareaUpload").addEventListener("click", () => document.getElementById("tareaFile").click());
+document.getElementById("tareaFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const p = document.getElementById("tareaImagePreview");
+    p.classList.remove("hidden");
+    p.innerHTML = `<img src="${URL.createObjectURL(file)}"><button title="Quitar">×</button>`;
+    try {
+        const url = await uploadImage(file);
+        state.tareaImageUrl = url;
+        p.querySelector("button").addEventListener("click", () => { state.tareaImageUrl=""; p.innerHTML=""; p.classList.add("hidden"); });
+    } catch (err) { alert(err.message); p.innerHTML=""; p.classList.add("hidden"); }
+    e.target.value = "";
+});
+
+document.getElementById("btnCrearTarea").addEventListener("click", async () => {
+    const body = {
+        titulo: document.getElementById("tareaTitulo").value.trim(),
+        descripcion: document.getElementById("tareaDescripcion").value.trim(),
+        asignadoA: document.getElementById("tareaAsignadoA").value,
+        creadoPor: state.me.username,
+        prioridad: document.getElementById("tareaPrioridad").value,
+        fechaLimite: document.getElementById("tareaFecha").value || null,
+        imagenUrl: state.tareaImageUrl || ""
+    };
+    if (!body.titulo) return alert("El título es obligatorio");
+    try {
+        await api("/tarea", { method: "POST", body: JSON.stringify(body) });
+        closeModal("modalTarea");
+        await loadTareas();
+    } catch (err) { alert(err.message); }
+});
+
+// ═════════════════════════════════════════════════════
+//   TICKETS
+// ═════════════════════════════════════════════════════
+async function loadTickets() {
+    const tickets = await api("/tickets");
+    const list = document.getElementById("ticketsList");
+    if (!tickets.length) {
+        list.innerHTML = `<div class="text-center text-slate-400 py-12">
+            <div class="text-4xl mb-2">🎫</div>
+            <p>No hay tickets aún. Reporta el primer problema →</p>
+        </div>`;
+        return;
+    }
+
+    list.innerHTML = tickets.map(t => {
+        const soyCreador = t.creadoPor === state.me.username;
+        const img = t.imagenUrl ? `<img class="attached mt-3 cursor-zoom-in" style="max-height:160px;border-radius:10px" src="${escapeHtml(t.imagenUrl)}" data-full="${escapeHtml(t.imagenUrl)}">` : "";
+        const respHtml = t.respuesta ? `<div class="mt-3 p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-sm"><div class="text-[11px] uppercase text-emerald-300 mb-1 font-semibold">Respuesta</div>${escapeHtml(t.respuesta)}</div>` : "";
+
+        return `
+            <div class="card glass-soft prio-${t.prioridad}">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h4 class="font-display font-semibold text-lg">${escapeHtml(t.titulo)}</h4>
+                            <span class="badge badge-${t.estado}">${t.estado.replace('_',' ')}</span>
+                        </div>
+                        <p class="text-slate-300 text-sm mt-1">${escapeHtml(t.descripcion)}</p>
+                        ${img}
+                        ${respHtml}
+                        <div class="flex gap-4 text-xs text-slate-400 mt-3 flex-wrap">
+                            <span>🏷️ ${t.categoria}</span>
+                            <span>✍️ ${escapeHtml(t.creadoPor)}</span>
+                            <span>📅 ${timeShort(t.createdAt)}</span>
+                            ${t.updatedAt && t.updatedAt !== t.createdAt ? `<span>🔄 ${timeShort(t.updatedAt)}</span>` : ""}
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-2 items-end shrink-0">
+                        <button class="btn-ghost text-xs" data-action="responder" data-id="${t._id}">💬 Responder</button>
+                        ${soyCreador ? `<button class="btn-danger text-xs" data-action="eliminar-ticket" data-id="${t._id}">🗑️</button>` : ""}
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join("");
+
+    gsap.fromTo(list.querySelectorAll(".card"), { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.4, stagger: 0.05, ease: "power2.out" });
+
+    list.querySelectorAll("img.attached").forEach(i => i.addEventListener("click", () => openLightbox(i.dataset.full)));
+    list.querySelectorAll("[data-action]").forEach(b => b.addEventListener("click", onTicketAction));
+}
+
+async function onTicketAction(e) {
+    const action = e.target.dataset.action;
+    const id = e.target.dataset.id;
+
+    if (action === "responder") {
+        const tickets = await api("/tickets");
+        const t = tickets.find(x => x._id === id);
+        state.ticketEnResponder = id;
+        document.getElementById("respuestaTitulo").textContent = t ? t.titulo : "";
+        document.getElementById("respuestaTexto").value = t?.respuesta || "";
+        document.getElementById("respuestaEstado").value = t?.estado === "abierto" ? "en_revision" : (t?.estado || "resuelto");
+        openModal("modalRespuesta");
+    } else if (action === "eliminar-ticket") {
+        if (!confirm("¿Eliminar ticket?")) return;
+        try {
+            await api("/ticket/" + id, { method: "DELETE" });
+            await loadTickets();
+        } catch (err) { alert(err.message); }
+    }
+}
+
+document.getElementById("btnNuevoTicket").addEventListener("click", () => {
+    ["ticketTitulo","ticketDescripcion"].forEach(id => document.getElementById(id).value = "");
+    document.getElementById("ticketCategoria").value = "academico";
+    document.getElementById("ticketPrioridad").value = "media";
+    state.ticketImageUrl = "";
+    const p = document.getElementById("ticketImagePreview");
+    p.innerHTML = ""; p.classList.add("hidden");
+    openModal("modalTicket");
+});
+
+document.getElementById("btnTicketUpload").addEventListener("click", () => document.getElementById("ticketFile").click());
+document.getElementById("ticketFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const p = document.getElementById("ticketImagePreview");
+    p.classList.remove("hidden");
+    p.innerHTML = `<img src="${URL.createObjectURL(file)}"><button title="Quitar">×</button>`;
+    try {
+        const url = await uploadImage(file);
+        state.ticketImageUrl = url;
+        p.querySelector("button").addEventListener("click", () => { state.ticketImageUrl=""; p.innerHTML=""; p.classList.add("hidden"); });
+    } catch (err) { alert(err.message); p.innerHTML=""; p.classList.add("hidden"); }
+    e.target.value = "";
+});
+
+document.getElementById("btnCrearTicket").addEventListener("click", async () => {
+    const body = {
+        titulo: document.getElementById("ticketTitulo").value.trim(),
+        descripcion: document.getElementById("ticketDescripcion").value.trim(),
+        creadoPor: state.me.username,
+        categoria: document.getElementById("ticketCategoria").value,
+        prioridad: document.getElementById("ticketPrioridad").value,
+        imagenUrl: state.ticketImageUrl || ""
+    };
+    if (!body.titulo || !body.descripcion) return alert("Título y descripción son obligatorios");
+    try {
+        await api("/ticket", { method: "POST", body: JSON.stringify(body) });
+        closeModal("modalTicket");
+        await loadTickets();
+    } catch (err) { alert(err.message); }
+});
+
+document.getElementById("btnGuardarRespuesta").addEventListener("click", async () => {
+    const id = state.ticketEnResponder;
+    if (!id) return;
+    try {
+        await api("/ticket/" + id, {
+            method: "PATCH",
+            body: JSON.stringify({
+                respuesta: document.getElementById("respuestaTexto").value,
+                estado: document.getElementById("respuestaEstado").value
+            })
+        });
+        closeModal("modalRespuesta");
+        await loadTickets();
+    } catch (err) { alert(err.message); }
+});
+
+// ═════════════════════════════════════════════════════
+//   AVATAR
+// ═════════════════════════════════════════════════════
+document.getElementById("btnAvatarUpload").addEventListener("click", () => document.getElementById("avatarFile").click());
+document.getElementById("avatarFile").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    try {
+        const url = await uploadImage(file);
+        state.avatarUrlTemp = url;
+        renderAvatarPreview();
+    } catch (err) { alert(err.message); }
+    e.target.value = "";
+});
+
+function renderAvatarPreview() {
+    const el = document.getElementById("avatarPreview");
+    const u = { username: state.me.username, avatarUrl: state.avatarUrlTemp };
+    const html = avatarHTML(u, "lg");
+    const tmp = document.createElement("div");
+    tmp.innerHTML = html;
+    const newEl = tmp.firstChild;
+    newEl.id = "avatarPreview";
+    el.replaceWith(newEl);
+}
+
+document.getElementById("btnQuitarAvatar").addEventListener("click", () => {
+    state.avatarUrlTemp = "";
+    renderAvatarPreview();
+});
+
+document.getElementById("btnGuardarAvatar").addEventListener("click", async () => {
+    try {
+        await api("/usuario/avatar", {
+            method: "PATCH",
+            body: JSON.stringify({ username: state.me.username, avatarUrl: state.avatarUrlTemp })
+        });
+        state.me.avatarUrl = state.avatarUrlTemp;
+        renderMeAvatar();
+        await refreshAll();
+        closeModal("modalAvatar");
+    } catch (err) { alert(err.message); }
+});
+
+// ═════════════════════════════════════════════════════
+//   Modales + Lightbox
+// ═════════════════════════════════════════════════════
+function openModal(id) {
+    const m = document.getElementById(id);
+    m.classList.add("show");
+    gsap.fromTo(m.querySelector(".modal-box"), { opacity: 0, scale: 0.92, y: 10 }, { opacity: 1, scale: 1, y: 0, duration: 0.3, ease: "back.out(1.4)" });
+}
+function closeModal(id) {
+    const m = document.getElementById(id);
+    gsap.to(m.querySelector(".modal-box"), { opacity: 0, scale: 0.94, duration: 0.18, onComplete: () => m.classList.remove("show") });
+}
+document.querySelectorAll("[data-close]").forEach(btn => {
+    btn.addEventListener("click", () => closeModal(btn.dataset.close));
+});
+document.querySelectorAll(".modal-backdrop").forEach(b => {
+    b.addEventListener("click", (e) => { if (e.target === b) closeModal(b.id); });
+});
+
+// ═════════════════════════════════════════════════════
+//   RECUPERAR CONTRASEÑA
+// ═════════════════════════════════════════════════════
+document.getElementById("linkRecuperar").addEventListener("click", () => {
+    // reset UI
+    document.getElementById("recuperarPaso1").classList.remove("hidden");
+    document.getElementById("recuperarPaso2").classList.add("hidden");
+    document.getElementById("recUsername").value = document.getElementById("inputUser").value.trim();
+    ["recRespuesta","recNuevaPassword","recConfirmPassword"].forEach(id => document.getElementById(id).value = "");
+    ["recError1","recError2","recOk"].forEach(id => document.getElementById(id).classList.add("hidden"));
+    openModal("modalRecuperar");
+});
+
+document.getElementById("btnRecuperarPaso1").addEventListener("click", async () => {
+    const username = document.getElementById("recUsername").value.trim();
+    const err = document.getElementById("recError1");
+    err.classList.add("hidden");
+    if (!username) { err.textContent = "Ingresa tu usuario"; err.classList.remove("hidden"); return; }
+    try {
+        const data = await api("/recuperar/" + encodeURIComponent(username));
+        document.getElementById("recPregunta").textContent = data.pregunta;
+        document.getElementById("recuperarPaso1").classList.add("hidden");
+        const paso2 = document.getElementById("recuperarPaso2");
+        paso2.classList.remove("hidden");
+        gsap.fromTo(paso2, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.3 });
+    } catch (e) {
+        err.textContent = e.message;
+        err.classList.remove("hidden");
+    }
+});
+
+document.getElementById("btnRecuperarPaso2").addEventListener("click", async () => {
+    const username = document.getElementById("recUsername").value.trim();
+    const respuesta = document.getElementById("recRespuesta").value.trim();
+    const nueva = document.getElementById("recNuevaPassword").value;
+    const conf = document.getElementById("recConfirmPassword").value;
+    const err = document.getElementById("recError2");
+    const ok = document.getElementById("recOk");
+    err.classList.add("hidden"); ok.classList.add("hidden");
+    if (!respuesta || !nueva || !conf) { err.textContent = "Completa todos los campos"; err.classList.remove("hidden"); return; }
+    if (nueva.length < 4) { err.textContent = "La contraseña debe tener al menos 4 caracteres"; err.classList.remove("hidden"); return; }
+    if (nueva !== conf) { err.textContent = "Las contraseñas no coinciden"; err.classList.remove("hidden"); return; }
+    try {
+        await api("/recuperar", {
+            method: "POST",
+            body: JSON.stringify({ username, respuestaSeguridad: respuesta, nuevaPassword: nueva })
+        });
+        ok.textContent = "✓ Contraseña cambiada. Ya puedes iniciar sesión.";
+        ok.classList.remove("hidden");
+        // Pre-llenar login y cerrar el modal en 1.5s
+        document.getElementById("inputUser").value = username;
+        document.getElementById("inputPass").value = "";
+        setTimeout(() => closeModal("modalRecuperar"), 1500);
+    } catch (e) {
+        err.textContent = e.message;
+        err.classList.remove("hidden");
+    }
+});
+
+["recUsername"].forEach(id => document.getElementById(id).addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("btnRecuperarPaso1").click(); }));
+["recRespuesta","recNuevaPassword","recConfirmPassword"].forEach(id => document.getElementById(id).addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("btnRecuperarPaso2").click(); }));
+
+const lightbox = document.getElementById("lightbox");
+const lightboxImg = document.getElementById("lightboxImg");
+function openLightbox(url) {
+    lightboxImg.src = url;
+    lightbox.classList.add("show");
+    gsap.fromTo(lightboxImg, { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.3 });
+}
+lightbox.addEventListener("click", () => lightbox.classList.remove("show"));
+</script>
+
+</body>
+</html>
